@@ -109,6 +109,11 @@ services:
     ports:
       - "${DGX_BIND_IP:-0.0.0.0}:8003:8003"
     restart: unless-stopped
+    networks:
+      default: {}
+      gx10_liter_backends:
+        aliases:
+          - voip-embedding
 
   autoheal:
     image: willfarrell/autoheal:latest
@@ -123,6 +128,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
 networks:
+  gx10_liter_backends:
+    external: true
+    name: gx10_liter_backends
   shared_ai_voice:
     external: true
     name: shared_ai_voice

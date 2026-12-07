@@ -277,3 +277,8 @@ CI publishes the smoke-tested AMD64 image as
 digest. Stop the Docker source before starting the Kubernetes instance. Rollback
 requires stopping the cluster instance via Git and proving its absence before
 starting the prepared compatible image on the NUC. GX10 stacks stay unchanged.
+
+The DGX embedding service also joins the external internal Docker bridge
+`gx10_liter_backends` as `voip-embedding`. Create that bridge with the GX10
+routing rollout before deploying the Compose definition. It lets GX10
+Traefik reach the embedding endpoint for HomeOps Liter.
