@@ -421,6 +421,17 @@ def _text_delta(content: str) -> str:
     return '{"choices":[{"delta":{"content":' + f'"{content}"' + '},"finish_reason":null}]}'
 
 
+_USAGE_CHUNK = json.dumps(
+    {
+        "id": "chatcmpl-test",
+        "object": "chat.completion.chunk",
+        "model": "companion-gemma",
+        "choices": [],
+        "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+    }
+)
+
+
 def _make_client(handler, **over):
     transport = httpx.MockTransport(handler)
     client = httpx.AsyncClient(transport=transport)
@@ -449,6 +460,20 @@ async def test_complete_stream_yields_text_deltas():
     ]
     assert "".join(out) == "Hallo Welt"
     await llm._client.aclose()
+
+
+async def test_complete_stream_ignores_liter_usage_chunk_before_done():
+    body = _sse(_text_delta("Hallo"), _text_delta(" Welt"), _USAGE_CHUNK)
+    body += _sse(_text_delta("after DONE"))
+
+    def handler(request):
+        return httpx.Response(200, stream=httpx.ByteStream(body))
+
+    llm = _make_client(handler)
+    async with llm._client:
+        out = [part async for part in llm.complete_stream([{"role": "user", "content": "hi"}])]
+
+    assert out == ["Hallo", " Welt"]
 
 
 async def test_complete_stream_unauthorized_caller_gets_no_tools():
@@ -500,6 +525,7 @@ async def test_complete_stream_trusted_caller_runs_tool_round():
                 _tc_delta(0, call_id="call_1", name="rag_lookup"),
                 _tc_delta(0, args='{"query": "'),
                 _tc_delta(0, args='X"}'),
+                _USAGE_CHUNK,
             )
         else:
             body = _sse(_text_delta("X ist Y."))
