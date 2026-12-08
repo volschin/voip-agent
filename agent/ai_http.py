@@ -5,7 +5,7 @@ import ssl
 
 import httpx
 
-from agent.config import Settings
+from agent.config import Settings, validate_https_origin
 from agent.private_files import validate_private_file
 
 
@@ -22,8 +22,8 @@ def _tls_context(settings: Settings) -> ssl.SSLContext:
     return context
 
 
-def _guard(settings: Settings, *, bearer: bool):
-    origin = httpx.URL(settings.ai_origin)
+def _guard(base_url: str, *, bearer: bool):
+    origin = httpx.URL(base_url)
 
     async def guard(request: httpx.Request) -> None:
         if (request.url.scheme, request.url.host, request.url.port) != (
@@ -61,7 +61,7 @@ def build_ai_client(settings: Settings) -> httpx.AsyncClient:
     username = settings.ai_proxy_username.strip()
     if not username:
         raise ValueError("AI proxy username must not be blank")
-    for name in ("stt_base_url", "tts_base_url", "llm_base_url", "voice_priority_base_url"):
+    for name in ("stt_base_url", "tts_base_url", "voice_priority_base_url"):
         if getattr(settings, name).rstrip("/") != settings.ai_origin:
             raise ValueError(f"{name} must use {settings.ai_origin}")
     return httpx.AsyncClient(
@@ -71,20 +71,19 @@ def build_ai_client(settings: Settings) -> httpx.AsyncClient:
         verify=_tls_context(settings),
         timeout=httpx.Timeout(60.0, connect=5.0),
         follow_redirects=False,
-        event_hooks={"request": [_guard(settings, bearer=False)]},
+        event_hooks={"request": [_guard(settings.ai_origin, bearer=False)]},
     )
 
 
 def build_llm_client(settings: Settings) -> httpx.AsyncClient:
-    if settings.llm_base_url.rstrip("/") != settings.ai_origin:
-        raise ValueError("LLM base URL must use configured origin")
+    origin = validate_https_origin(settings.llm_base_url, "llm_base_url")
     key = _read_secret(settings.llm_api_key_file, "Liter API key")
     return httpx.AsyncClient(
         headers={"Authorization": f"Bearer {key}"},
         verify=_tls_context(settings),
         timeout=httpx.Timeout(60.0, connect=5.0),
         follow_redirects=False,
-        event_hooks={"request": [_guard(settings, bearer=True)]},
+        event_hooks={"request": [_guard(origin, bearer=True)]},
     )
 
 

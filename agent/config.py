@@ -9,6 +9,29 @@ from pydantic_settings import BaseSettings
 _INSECURE_PASSWORDS = {"", "changeme"}
 
 
+def validate_https_origin(value: str, field: str) -> str:
+    origin = value.strip().rstrip("/")
+    if not origin.startswith("https://"):
+        raise ValueError(f"{field} must start with https://")
+    try:
+        parsed = urlsplit(origin)
+        port = parsed.port
+    except ValueError:
+        raise ValueError(f"{field} must use a valid HTTPS authority") from None
+    if (
+        not parsed.hostname
+        or parsed.path
+        or parsed.username is not None
+        or parsed.password is not None
+        or port == 0
+        or any(char.isspace() or char in "\\?#" for char in origin)
+    ):
+        raise ValueError(
+            f"{field} must be an HTTPS origin without user info, path, query or fragment"
+        )
+    return origin
+
+
 class Settings(BaseSettings):
     """Agent settings loaded from environment variables."""
 
@@ -104,11 +127,8 @@ class Settings(BaseSettings):
         return v
 
     # DGX Spark AI services
-    # Single authenticated Traefik origin for STT/TTS/LLM/voice-priority. Every
-    # per-service base URL must resolve to exactly this origin (fail closed —
-    # the shared-AI boundary is one host, one credential set). Change AI_ORIGIN
-    # to move the whole stack; the per-service URLs below default to it when
-    # left empty.
+    # STT, TTS and voice priority share a BasicAuth origin. The Bearer client
+    # can use its own Liter origin. Unset base URLs still inherit AI_ORIGIN.
     ai_origin: str = "https://mate.olcon.de"
     stt_base_url: str = ""
     tts_base_url: str = ""
@@ -126,23 +146,7 @@ class Settings(BaseSettings):
     @field_validator("ai_origin")
     @classmethod
     def _validate_ai_origin(cls, value: str) -> str:
-        origin = value.strip().rstrip("/")
-        if not origin:
-            raise ValueError("ai_origin must not be blank")
-        # https only: the shared boundary carries BasicAuth credentials.
-        if not origin.startswith("https://"):
-            raise ValueError("ai_origin must start with https://")
-        parsed = urlsplit(origin)
-        if (
-            not parsed.hostname
-            or parsed.path
-            or parsed.query
-            or parsed.fragment
-            or parsed.username
-            or parsed.password
-        ):
-            raise ValueError("ai_origin must be a scheme+host origin without a path")
-        return origin
+        return validate_https_origin(value, "ai_origin")
 
     @field_validator("tts_voice_profile")
     @classmethod
@@ -178,11 +182,13 @@ class Settings(BaseSettings):
         for name, url in (
             ("stt_base_url", self.stt_base_url),
             ("tts_base_url", self.tts_base_url),
-            ("llm_base_url", self.llm_base_url),
             ("voice_priority_base_url", self.voice_priority_base_url),
         ):
             if url.rstrip("/") != self.ai_origin:
                 raise ValueError(f"{name} must use {self.ai_origin}")
+        object.__setattr__(
+            self, "llm_base_url", validate_https_origin(self.llm_base_url, "llm_base_url")
+        )
         return self
 
     # pgvector RAG

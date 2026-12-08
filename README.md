@@ -139,12 +139,12 @@ Expected:
 | `PJSIP_LOCAL_PORT` | `5062` | Local SIP port on the Docker host |
 | `ANSWER_DELAY_SECONDS` | `20` | Delay before accepting an unanswered call |
 | `MAX_CALL_SECONDS` | `900` | Maximum accepted-call duration |
-| `AI_ORIGIN` | `https://mate.olcon.de` | Authenticated Traefik origin for STT/TTS/LLM/voice priority (https, no path) |
+| `AI_ORIGIN` | `https://mate.olcon.de` | Authenticated Traefik origin for ASR, TTS and Voice-Priority |
 | `AI_ORIGIN_HOST` | `mate.olcon.de` | Hostname part of `AI_ORIGIN`, mapped to `DGX_HOST_IP` by `compose.yml` |
 | `STT_BASE_URL` | `AI_ORIGIN` | Exact authenticated Qwen3-ASR route |
 | `TTS_BASE_URL` | `AI_ORIGIN` | Exact authenticated Qwen3-TTS routes |
 | `TTS_VOICE_PROFILE` | `shared-female-de-v1` | Server-owned private voice profile ID |
-| `LLM_BASE_URL` | `AI_ORIGIN` | Exact authenticated Gemma chat route |
+| `LLM_BASE_URL` | `AI_ORIGIN` | Liter HTTPS origin without a path, for example `https://llm.olcon.de` |
 | `LLM_MODEL` | `companion-gemma` | Model name passed to `/v1/chat/completions` |
 | `AI_PROXY_USERNAME` | `voip-agent` | Dedicated Traefik BasicAuth account |
 | `AI_PROXY_PASSWORD_FILE` | `/run/secrets/shared_ai_password` | Protected client-password file |
@@ -243,9 +243,10 @@ Macvlan LAN IP for FRITZ!Box SIP/RTP and Cilium for its primary Pod network.
 `PJSIP_MEDIA_PORT=40000` with `PJSIP_MEDIA_PORT_RANGE=4` provides RTP
 40000/40002/40004 and RTCP 40001/40003/40005. No STUN or host networking is needed.
 
-The authenticated GX10 origin remains `https://mate.olcon.de`. ASR/TTS and
-Voice-Priority use the existing BasicAuth client; LLM requests use the separate
-`LLM_API_KEY_FILE` Liter VoIP Bearer key. For a new Compose build, place that
+ASR, TTS and Voice-Priority use BasicAuth at `AI_ORIGIN` (`https://mate.olcon.de`).
+The Liter client uses the `LLM_API_KEY_FILE` Bearer key at `LLM_BASE_URL`.
+Set `LLM_BASE_URL=https://llm.olcon.de` to use the cluster gateway.
+For a new Compose build, place that
 existing key in the owner-only host file `secrets/liter_api_key` and set
 `PJSIP_BIND_ADDRESS` to the Docker host LAN IP in `.env`. Each client rejects other origins and
 other route classes, and neither follows redirects. System certificate roots
