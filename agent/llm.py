@@ -287,7 +287,15 @@ class LlmClient:
                     data = line[len("data:") :].strip()
                     if data == "[DONE]":
                         break
-                    delta = json.loads(data)["choices"][0]["delta"]
+                    chunk = json.loads(data)
+                    choices = chunk["choices"]
+                    if (
+                        choices == []
+                        and isinstance(chunk.get("usage"), dict)
+                        and "error" not in chunk
+                    ):
+                        continue
+                    delta = choices[0]["delta"]
                     if delta.get("content"):
                         # Only stream text out when no tool round is pending —
                         # otherwise this is an intermediate tool turn.
