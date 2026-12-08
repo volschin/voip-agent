@@ -239,7 +239,7 @@ def test_tts_voice_profile_rejects_blank_values(monkeypatch, value: str) -> None
 
 @pytest.mark.parametrize(
     "field",
-    ["stt_base_url", "tts_base_url", "llm_base_url", "voice_priority_base_url"],
+    ["stt_base_url", "tts_base_url", "voice_priority_base_url"],
 )
 def test_shared_ai_credentials_reject_direct_or_different_origins(
     tmp_path,
@@ -265,6 +265,25 @@ def test_shared_ai_credentials_reject_direct_or_different_origins(
 
     with pytest.raises(ValueError, match="mate.olcon.de"):
         Settings(**_valid_kwargs(**values))
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://llm.olcon.de",
+        "https://llm.olcon.de/v1",
+        "https://llm.olcon.de?scope=chat",
+        "https://llm.olcon.de#chat",
+        "https://user@llm.olcon.de",
+        "https://@llm.olcon.de",
+        "https://llm.olcon.de:invalid",
+    ],
+)
+def test_llm_base_url_rejects_unsafe_origins(origin: str) -> None:
+    with pytest.raises(
+        ValueError, match="llm_base_url must (start with https|use a valid HTTPS|be an HTTPS)"
+    ):
+        Settings(**_valid_kwargs(llm_base_url=origin))
 
 
 def test_cluster_binding_is_configurable():

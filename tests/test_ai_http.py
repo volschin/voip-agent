@@ -191,12 +191,15 @@ def test_build_ai_client_rejects_non_regular_credentials(
 
 @pytest.mark.asyncio
 @respx.mock
+@pytest.mark.parametrize("llm_origin", ["https://mate.olcon.de", "https://llm.olcon.de"])
 async def test_ai_client_authenticates_stt_tts_and_llm_only(
     tmp_path: Path,
     ssl_context: ssl.SSLContext,
+    llm_origin: str,
 ) -> None:
-    ai_client = build_ai_client(_settings(tmp_path))
-    llm_client = ai_http.build_llm_client(_settings(tmp_path))
+    settings = _settings(tmp_path, llm_base_url=llm_origin)
+    ai_client = build_ai_client(settings)
+    llm_client = ai_http.build_llm_client(settings)
     local_client = httpx.AsyncClient()
     stt_route = respx.post("https://mate.olcon.de/v1/audio/transcriptions").mock(
         return_value=httpx.Response(200, json={"text": "Hallo"})
@@ -204,7 +207,7 @@ async def test_ai_client_authenticates_stt_tts_and_llm_only(
     tts_route = respx.post("https://mate.olcon.de/v1/audio/speech").mock(
         return_value=httpx.Response(200, content=b"\x00\x00")
     )
-    llm_route = respx.post("https://mate.olcon.de/v1/chat/completions").mock(
+    llm_route = respx.post(f"{llm_origin}/v1/chat/completions").mock(
         return_value=httpx.Response(
             200,
             json={
@@ -232,7 +235,7 @@ async def test_ai_client_authenticates_stt_tts_and_llm_only(
     pool.acquire.return_value = acquire
     rag = RagTool(pool, "http://dgx-spark:8003", client=local_client)
     llm = LlmClient(
-        base_url="https://mate.olcon.de",
+        base_url=llm_origin,
         model="companion-gemma",
         system_prompt="Deutsch",
         rag=rag.lookup,
@@ -257,11 +260,16 @@ async def test_ai_client_authenticates_stt_tts_and_llm_only(
 @pytest.mark.asyncio
 @respx.mock
 async def test_clients_reject_other_routes_and_origins(tmp_path, ssl_context):
-    basic = build_ai_client(_settings(tmp_path))
-    bearer = ai_http.build_llm_client(_settings(tmp_path))
+    settings = _settings(tmp_path, llm_base_url="https://llm.olcon.de")
+    basic = build_ai_client(settings)
+    bearer = ai_http.build_llm_client(settings)
     for client, url, method in [
         (basic, "https://mate.olcon.de/v1/chat/completions", "POST"),
+        (basic, "https://llm.olcon.de/v1/audio/speech", "POST"),
         (bearer, "https://mate.olcon.de/v1/audio/speech", "POST"),
+        (bearer, "https://mate.olcon.de/v1/models", "GET"),
+        (bearer, "https://llm.olcon.de/v1/audio/speech", "POST"),
+        (bearer, "https://llm.olcon.de:444/v1/models", "GET"),
         (basic, "https://other.test/v1/audio/speech", "POST"),
         (bearer, "https://other.test/v1/models", "GET"),
     ]:
