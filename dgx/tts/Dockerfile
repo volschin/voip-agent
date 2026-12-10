@@ -1,5 +1,5 @@
-ARG CUDA_DEVEL_IMAGE=nvidia/cuda:13.3.1-devel-ubuntu26.04@sha256:da3989b0ea8e8b4b241711edd5823bc1cc83d05a01882258bddad84d7394c37e
-ARG CUDA_RUNTIME_IMAGE=nvidia/cuda:13.3.1-base-ubuntu26.04@sha256:f65b4f0b65bbf2e0a2520cebaec3120bf4ed110aecc3e7dcab3b11cb508a0484
+ARG CUDA_DEVEL_IMAGE=nvidia/cuda:13.5.1-devel-ubuntu26.04@sha256:942f53984c3f2b7de072a2cfcb685e4381ab2cad8e1c0c38a9b217028ee954cb
+ARG CUDA_RUNTIME_IMAGE=nvidia/cuda:13.5.1-base-ubuntu26.04@sha256:5e1c62bc4e6cf4367b07700598c696aafa710f389acccd85b0aae876a6e9ab49
 
 FROM ${CUDA_DEVEL_IMAGE} AS builder
 
