@@ -274,8 +274,12 @@ registrar outages must not trigger liveness restart loops. Metrics contain only
 fixed stage names, counters and durations, without call contents or identifiers.
 
 CI publishes the smoke-tested AMD64 image as
-`ghcr.io/volschin/voip-agent:sha-<source revision>`; HomeOps pins its registry
-digest. Stop the Docker source before starting the Kubernetes instance. Rollback
+`ghcr.io/volschin/voip-agent:sha-<source revision>`. After CI passes on
+`main`, the publisher signs the exact digest with Cosign and verifies the CI
+workflow identity before advancing the registry's `main` tag. Use
+`ghcr.io/volschin/voip-agent:main@sha256:<digest>` for reviewable rollout and
+confirm the signature against the main-branch CI identity. Stop the Docker
+source before starting the Kubernetes instance. Rollback
 requires stopping the cluster instance via Git and proving its absence before
 starting the prepared compatible image on the NUC. GX10 stacks stay unchanged.
 
